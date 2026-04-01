@@ -124,6 +124,7 @@ html {
   scroll-padding-top: var(--nav-height);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
 }
 
 body {
@@ -3024,10 +3025,12 @@ h1, h2, .text-display, .hero__title {
   .grid--2, .grid--3, .grid--4 { grid-template-columns: 1fr; }
 
   .hero { min-height: 100vh; min-height: 100dvh; }
+  .hero__content { padding-left: var(--gutter); padding-right: var(--gutter); max-width: 100%; overflow: hidden; }
   .hero__actions { flex-direction: column; width: 100%; }
   .hero__actions .btn { width: 100%; }
-  .hero__title-line:first-child { font-size: clamp(1.4rem, 8.5vw, 3rem); }
-  .hero__title-line:last-child { font-size: clamp(1.1rem, 7vw, 2.5rem); }
+  .hero__title { width: 100%; overflow: hidden; }
+  .hero__title-line:first-child { font-size: clamp(1.2rem, 8vw, 3rem); }
+  .hero__title-line:last-child { font-size: clamp(1rem, 6.5vw, 2.5rem); }
 
   .stats-bar__grid { grid-template-columns: repeat(2, 1fr); }
 
@@ -4196,7 +4199,11 @@ h1, h2, .text-display, .hero__title {
 
     const ctx = canvas.getContext('2d');
     let particles = [];
-    const PARTICLE_COUNT = 45;
+    // Scale particle count by device size
+    const _vw = window.innerWidth;
+    const PARTICLE_COUNT = _vw < 480 ? 28 : _vw < 768 ? 38 : 65;
+    // Tablets (touch screens ≥768px) get touch-based firefly attraction
+    const isTabletTouch = _vw >= 768 && 'ontouchstart' in window;
     const MOUSE_ATTRACT_RADIUS = 250;
     const MOUSE_ATTRACT_FORCE = 0.02;
     const MOUSE_SPAWN_RATE = 3; // spawn extra fireflies at cursor per frame when moving
@@ -4412,6 +4419,28 @@ h1, h2, .text-display, .hero__title {
       mouse.moving = false;
     });
 
+    // Touch attraction for tablets (≥768px touch screens only — phones drift organically)
+    if (isTabletTouch) {
+      document.addEventListener('touchmove', (e) => {
+        const touch = e.touches[0];
+        mouseVelX = touch.clientX - lastMouseX;
+        mouseVelY = touch.clientY - lastMouseY;
+        lastMouseX = touch.clientX;
+        lastMouseY = touch.clientY;
+        mouse.x = touch.clientX;
+        mouse.y = touch.clientY;
+        mouse.active = true;
+        mouse.moving = true;
+        clearTimeout(moveTimeout);
+        moveTimeout = setTimeout(() => { mouse.moving = false; }, 300);
+      }, { passive: true });
+
+      document.addEventListener('touchend', () => {
+        mouse.active = false;
+        mouse.moving = false;
+      }, { passive: true });
+    }
+
     // Resize
     window.addEventListener('resize', debounce(resize, 200));
 
@@ -4419,10 +4448,8 @@ h1, h2, .text-display, .hero__title {
     animate();
   }
 
-  // Only init fireflies on desktop (perf)
-  if (window.innerWidth > 768) {
-    initFireflies();
-  }
+  // Init fireflies on all devices — phones drift organically, tablets respond to touch, desktop responds to mouse
+  initFireflies();
 
 
   /* ========== CURSOR GLOW (moonlight follows mouse) ========== */
